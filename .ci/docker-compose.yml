@@ -1,16 +1,14 @@
 services:
   db:
     image: postgres:16
-    restart: always 
+    restart: unless-stopped
     environment:
-        - POSTGRES_DB=${POSTGRES_DB}
-        - POSTGRES_USER=${POSTGRES_USER}
-        - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
-    expose:
-      - "5432"
-    volumes: 
-      - ./postgres/data:/var/lib/postgresql/data
-    healthcheck:      
+      POSTGRES_DB: ${POSTGRES_DB:-todoapp}
+      POSTGRES_USER: ${POSTGRES_USER:-todoapp}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-todoapp}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB} -t 1"]
       interval: 10s
       timeout: 10s
@@ -18,20 +16,26 @@ services:
       start_period: 10s
 
   app:
-    env_file:
-      - .env.ci
+    environment:
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-todoapp}:${POSTGRES_PASSWORD:-todoapp}@db:5432/${POSTGRES_DB:-todoapp}
+      SECRET_KEY: ${SECRET_KEY:-local-development-only-change-this-key}
+      FLASK_ENV: ${FLASK_ENV:-production}
+      MAIL_SERVER: ${MAIL_SERVER:-}
+      MAIL_PORT: ${MAIL_PORT:-25}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_USE_TLS: ${MAIL_USE_TLS:-false}
+      MAIL_USE_SSL: ${MAIL_USE_SSL:-false}
+      DOMAIN_NAME: ${DOMAIN_NAME:-}
     depends_on:
       db:
         condition: service_healthy
-    links:
-      - db
     build:
       context: ..
-      dockerfile: .ci/Dockerfile
+      dockerfile: Dockerfile
     container_name: flask-app
-    command: gunicorn TodoAPP.main:app --bind 0.0.0.0:80 --reload
     ports:
-      - 80:80
+      - "5000:5000"
     volumes:
       - ../TodoAPP:/app/TodoAPP
 
@@ -39,7 +43,7 @@ services:
     image: prom/prometheus
     restart: unless-stopped
     volumes:
-      - "../prometheus.yml:/etc/prometheus/prometheus.yml"
+      - "../prometheus.yml:/etc/prometheus/prometheus.yml:ro"
     ports:
       - '9090:9090'
   
@@ -53,8 +57,5 @@ services:
       - grafana-storage:/var/lib/grafana
     
 volumes:
- grafana-storage: {}
-
-networks:
-  localprom:
-    driver: bridge
+  pgdata:
+  grafana-storage:

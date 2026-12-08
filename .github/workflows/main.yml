@@ -25,29 +25,12 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Write .env.ci file
-        run: |
-          cat <<EOF > .ci/.env.ci
-          POSTGRES_DB=${{ secrets.POSTGRES_DB }}
-          POSTGRES_USER=${{ secrets.POSTGRES_USER }}
-          POSTGRES_PASSWORD=${{ secrets.POSTGRES_PASSWORD }}
-          DATABASE_URL=${{ secrets.DATABASE_URL }}
-          SECRET_KEY=${{ secrets.SECRET_KEY }}
-          FLASK_ENV=${{ secrets.FLASK_ENV }}
-          MAIL_SERVER=${{ secrets.MAIL_SERVER }}
-          MAIL_PORT=${{ secrets.MAIL_PORT }}
-          MAIL_USERNAME=${{ secrets.MAIL_USERNAME }}
-          MAIL_PASSWORD=${{ secrets.MAIL_PASSWORD }}
-          MAIL_USE_SSL=${{ secrets.MAIL_USE_SSL }}
-          DOMAIN_NAME=${{ secrets.DOMAIN_NAME }}
-          EOF
-
       - name: Build and start services
         run: |
           docker compose -f .ci/docker-compose.yml up -d --build
 
       - name: Run tests
-        run: docker exec flask-app pytest -v -s ./TodoAPP/tests
+        run: docker exec flask-app pytest -v -s -o cache_dir=/tmp/pytest_cache ./TodoAPP/tests
 
       - name: Show logs if failed
         if: failure()
