@@ -1,0 +1,83 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: todo-secret
+type: Opaque
+stringData:                       
+  POSTGRES_DB: todo
+  POSTGRES_USER: todo
+  POSTGRES_PASSWORD: haslo123     # [local-dev] placeholder, do poprawienia 
+  DATABASE_URL: postgresql://todo:haslo123@db:5432/todo
+  SECRET_KEY: tylko-do-nauki
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: db
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: db
+  template:
+    metadata:
+      labels:
+        app: db
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          ports:
+            - containerPort: 5432
+          envFrom:
+            - secretRef:
+                name: todo-secret
+          # TODO dodać (PVC / StatefulSet) 
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: db
+spec:
+  selector:
+    app: db
+  ports:
+    - port: 5432
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: app
+  template:
+    metadata:
+      labels:
+        app: app
+    spec:
+      containers:
+        - name: app
+          image: todo-app:local
+          imagePullPolicy: IfNotPresent   
+          ports:
+            - containerPort: 5000
+          env:
+            - name: FLASK_ENV
+              value: production
+          envFrom:
+            - secretRef:
+                name: todo-secret
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: app
+spec:
+  selector:
+    app: app
+  ports:
+    - port: 80
+      targetPort: 5000
